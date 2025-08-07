@@ -1,0 +1,225 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>WebSocket Test - Ticketing System</title>
+    <script src="https://cdn.jsdelivr.net/npm/sockjs-client@1/dist/sockjs.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/stompjs@2.3.3/lib/stomp.min.js"></script>
+    <style>
+        body { font-family: Arial, sans-serif; margin: 20px; }
+        .container { max-width: 800px; margin: 0 auto; }
+        .section { margin: 20px 0; padding: 15px; border: 1px solid #ddd; border-radius: 5px; }
+        .messages { height: 300px; overflow-y: auto; border: 1px solid #ccc; padding: 10px; background: #f9f9f9; }
+        .message { margin: 5px 0; padding: 5px; background: white; border-radius: 3px; }
+        input, button { margin: 5px; padding: 8px; }
+        .connected { color: green; }
+        .disconnected { color: red; }
+        .notification { background: #e7f3ff; border-left: 4px solid #2196F3; }
+        .typing { background: #fff3cd; border-left: 4px solid #ffc107; }
+        .presence { background: #d4edda; border-left: 4px solid #28a745; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🔌 WebSocket Real-Time Communication Test</h1>
+        
+        <div class="section">
+            <h3>Connection Status: <span id="status" class="disconnected">Disconnected</span></h3>
+            <input type="text" id="jwtToken" placeholder="Enter JWT Token" style="width: 400px;">
+            <button onclick="connect()">Connect</button>
+            <button onclick="disconnect()">Disconnect</button>
+        </div>
+
+        <div class="section">
+            <h3>📨 Real-Time Messages</h3>
+            <div id="messages" class="messages"></div>
+            <button onclick="clearMessages()">Clear Messages</button>
+        </div>
+
+        <div class="section">
+            <h3>⌨️ Typing Indicator Test</h3>
+            <input type="number" id="ticketId" placeholder="Ticket ID" value="1">
+            <button onclick="startTyping()">Start Typing</button>
+            <button onclick="stopTyping()">Stop Typing</button>
+        </div>
+
+        <div class="section">
+            <h3>👥 Presence Test</h3>
+            <button onclick="setOnline()">Set Online</button>
+            <button onclick="setOffline()">Set Offline</button>
+        </div>
+
+        <div class="section">
+            <h3>🎫 Ticket Subscription Test</h3>
+            <input type="number" id="subscribeTicketId" placeholder="Ticket ID" value="1">
+            <button onclick="subscribeToTicket()">Subscribe to Ticket</button>
+            <button onclick="unsubscribeFromTicket()">Unsubscribe</button>
+        </div>
+    </div>
+
+    <script>
+        let stompClient = null;
+        let connected = false;
+
+        function connect() {
+            const token = document.getElementById('jwtToken').value;
+            if (!token) {
+                alert('Please enter a JWT token');
+                return;
+            }
+
+            const socket = new SockJS('/ws');
+            stompClient = Stomp.over(socket);
+            
+            stompClient.connect(
+                { 'Authorization': 'Bearer ' + token },
+                function(frame) {
+                    connected = true;
+                    updateStatus('Connected');
+                    addMessage('🟢 Connected to WebSocket', 'connected');
+                    
+                    // Subscribe to various channels
+                    subscribeToChannels();
+                },
+                function(error) {
+                    connected = false;
+                    updateStatus('Connection Failed');
+                    addMessage('🔴 Connection failed: ' + error, 'error');
+                }
+            );
+        }
+
+        function disconnect() {
+            if (stompClient !== null) {
+                stompClient.disconnect();
+            }
+            connected = false;
+            updateStatus('Disconnected');
+            addMessage('🔴 Disconnected from WebSocket', 'disconnected');
+        }
+
+        function subscribeToChannels() {
+            // Subscribe to new tickets
+            stompClient.subscribe('/topic/tickets/new', function(message) {
+                const data = JSON.parse(message.body);
+                addMessage('🎫 New Ticket: ' + JSON.stringify(data, null, 2), 'notification');
+            });
+
+            // Subscribe to presence updates
+            stompClient.subscribe('/topic/presence', function(message) {
+                const data = JSON.parse(message.body);
+                addMessage('👥 Presence Update: ' + JSON.stringify(data, null, 2), 'presence');
+            });
+
+            // Subscribe to personal notifications
+            stompClient.subscribe('/user/queue/notifications', function(message) {
+                const data = JSON.parse(message.body);
+                addMessage('📬 Personal Notification: ' + JSON.stringify(data, null, 2), 'notification');
+            });
+
+            // Subscribe to agent notifications
+            stompClient.subscribe('/topic/agents/notifications', function(message) {
+                const data = JSON.parse(message.body);
+                addMessage('👨‍💼 Agent Notification: ' + JSON.stringify(data, null, 2), 'notification');
+            });
+        }
+
+        function startTyping() {
+            const ticketId = document.getElementById('ticketId').value;
+            if (connected && ticketId) {
+                stompClient.send('/app/tickets/' + ticketId + '/typing', {}, JSON.stringify({
+                    isTyping: true
+                }));
+                addMessage('⌨️ Started typing on ticket ' + ticketId, 'typing');
+            }
+        }
+
+        function stopTyping() {
+            const ticketId = document.getElementById('ticketId').value;
+            if (connected && ticketId) {
+                stompClient.send('/app/tickets/' + ticketId + '/typing', {}, JSON.stringify({
+                    isTyping: false
+                }));
+                addMessage('⌨️ Stopped typing on ticket ' + ticketId, 'typing');
+            }
+        }
+
+        function setOnline() {
+            if (connected) {
+                stompClient.send('/app/presence', {}, JSON.stringify({
+                    online: true
+                }));
+                addMessage('🟢 Set status to online', 'presence');
+            }
+        }
+
+        function setOffline() {
+            if (connected) {
+                stompClient.send('/app/presence', {}, JSON.stringify({
+                    online: false
+                }));
+                addMessage('🔴 Set status to offline', 'presence');
+            }
+        }
+
+        function subscribeToTicket() {
+            const ticketId = document.getElementById('subscribeTicketId').value;
+            if (connected && ticketId) {
+                // Subscribe to ticket-specific channels
+                stompClient.subscribe('/topic/tickets/' + ticketId + '/updates', function(message) {
+                    const data = JSON.parse(message.body);
+                    addMessage('🔄 Ticket ' + ticketId + ' Update: ' + JSON.stringify(data, null, 2), 'notification');
+                });
+
+                stompClient.subscribe('/topic/tickets/' + ticketId + '/comments', function(message) {
+                    const data = JSON.parse(message.body);
+                    addMessage('💬 New Comment on Ticket ' + ticketId + ': ' + JSON.stringify(data, null, 2), 'notification');
+                });
+
+                stompClient.subscribe('/topic/tickets/' + ticketId + '/typing', function(message) {
+                    const data = JSON.parse(message.body);
+                    addMessage('⌨️ Typing on Ticket ' + ticketId + ': ' + JSON.stringify(data, null, 2), 'typing');
+                });
+
+                stompClient.send('/app/tickets/' + ticketId + '/subscribe', {}, JSON.stringify({}));
+                addMessage('📋 Subscribed to ticket ' + ticketId + ' updates', 'notification');
+            }
+        }
+
+        function unsubscribeFromTicket() {
+            const ticketId = document.getElementById('subscribeTicketId').value;
+            if (connected && ticketId) {
+                stompClient.send('/app/tickets/' + ticketId + '/unsubscribe', {}, JSON.stringify({}));
+                addMessage('📋 Unsubscribed from ticket ' + ticketId + ' updates', 'notification');
+            }
+        }
+
+        function updateStatus(status) {
+            const statusElement = document.getElementById('status');
+            statusElement.textContent = status;
+            statusElement.className = connected ? 'connected' : 'disconnected';
+        }
+
+        function addMessage(message, type = '') {
+            const messagesDiv = document.getElementById('messages');
+            const messageDiv = document.createElement('div');
+            messageDiv.className = 'message ' + type;
+            messageDiv.innerHTML = '<strong>' + new Date().toLocaleTimeString() + '</strong><br>' + message;
+            messagesDiv.appendChild(messageDiv);
+            messagesDiv.scrollTop = messagesDiv.scrollHeight;
+        }
+
+        function clearMessages() {
+            document.getElementById('messages').innerHTML = '';
+        }
+
+        // Auto-disconnect on page unload
+        window.addEventListener('beforeunload', function() {
+            if (connected) {
+                disconnect();
+            }
+        });
+    </script>
+</body>
+</html>

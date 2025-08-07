@@ -1,0 +1,227 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Swagger Authentication Helper</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            max-width: 800px;
+            margin: 0 auto;
+            padding: 20px;
+            background-color: #f5f5f5;
+        }
+        .container {
+            background: white;
+            padding: 30px;
+            border-radius: 8px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+        }
+        h1 {
+            color: #333;
+            text-align: center;
+            margin-bottom: 30px;
+        }
+        .step {
+            margin-bottom: 30px;
+            padding: 20px;
+            border: 1px solid #ddd;
+            border-radius: 5px;
+            background-color: #fafafa;
+        }
+        .step h3 {
+            color: #2c5aa0;
+            margin-top: 0;
+        }
+        input, select, button {
+            width: 100%;
+            padding: 10px;
+            margin: 5px 0;
+            border: 1px solid #ddd;
+            border-radius: 4px;
+            box-sizing: border-box;
+        }
+        button {
+            background-color: #2c5aa0;
+            color: white;
+            cursor: pointer;
+            font-weight: bold;
+        }
+        button:hover {
+            background-color: #1e3d6f;
+        }
+        .token-display {
+            background-color: #f8f9fa;
+            border: 1px solid #dee2e6;
+            border-radius: 4px;
+            padding: 15px;
+            margin: 10px 0;
+            word-break: break-all;
+            font-family: monospace;
+            font-size: 12px;
+        }
+        .success {
+            color: #28a745;
+            font-weight: bold;
+        }
+        .error {
+            color: #dc3545;
+            font-weight: bold;
+        }
+        .instructions {
+            background-color: #e7f3ff;
+            border-left: 4px solid #2c5aa0;
+            padding: 15px;
+            margin: 15px 0;
+        }
+        .swagger-link {
+            display: inline-block;
+            background-color: #28a745;
+            color: white;
+            padding: 15px 30px;
+            text-decoration: none;
+            border-radius: 5px;
+            font-weight: bold;
+            margin: 10px 0;
+        }
+        .swagger-link:hover {
+            background-color: #1e7e34;
+            color: white;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🔐 Swagger Authentication Helper</h1>
+        
+        <div class="step">
+            <h3>Step 1: Login to Get JWT Token</h3>
+            <p>Use existing credentials or create a new user:</p>
+            
+            <label for="username">Username:</label>
+            <input type="text" id="username" placeholder="Enter username" value="admin2">
+            
+            <label for="password">Password:</label>
+            <input type="password" id="password" placeholder="Enter password" value="password123">
+            
+            <button onclick="login()">🔑 Get JWT Token</button>
+            
+            <div id="loginResult"></div>
+        </div>
+
+        <div class="step">
+            <h3>Step 2: Copy Your JWT Token</h3>
+            <p>Your JWT token will appear here after login:</p>
+            <div id="tokenDisplay" class="token-display">
+                No token yet. Please login first.
+            </div>
+            <button id="copyButton" onclick="copyToken()" style="display: none;">📋 Copy Token</button>
+        </div>
+
+        <div class="step">
+            <h3>Step 3: Use Token in Swagger UI</h3>
+            <div class="instructions">
+                <p><strong>How to authenticate in Swagger UI:</strong></p>
+                <ol>
+                    <li>Click the link below to open Swagger UI</li>
+                    <li>Click the <strong>"Authorize"</strong> button (🔒 icon) at the top</li>
+                    <li>Paste your JWT token in the "Value" field</li>
+                    <li>Click <strong>"Authorize"</strong></li>
+                    <li>Now you can test all API endpoints!</li>
+                </ol>
+            </div>
+            
+            <a href="/swagger-ui.html" target="_blank" class="swagger-link">
+                📚 Open Swagger UI
+            </a>
+        </div>
+
+        <div class="step">
+            <h3>Step 4: Test API Endpoints</h3>
+            <p>Once authenticated, you can test these endpoints:</p>
+            <ul>
+                <li><strong>GET /users/me</strong> - Get your profile</li>
+                <li><strong>GET /tickets</strong> - List tickets (role-based)</li>
+                <li><strong>POST /tickets</strong> - Create a new ticket</li>
+                <li><strong>GET /tickets/{id}/comments</strong> - Get ticket comments</li>
+                <li><strong>POST /tickets/{id}/comments</strong> - Add a comment</li>
+            </ul>
+        </div>
+    </div>
+
+    <script>
+        let currentToken = null;
+
+        async function login() {
+            const username = document.getElementById('username').value;
+            const password = document.getElementById('password').value;
+            const resultDiv = document.getElementById('loginResult');
+            
+            if (!username || !password) {
+                resultDiv.innerHTML = '<p class="error">Please enter both username and password</p>';
+                return;
+            }
+
+            try {
+                resultDiv.innerHTML = '<p>Logging in...</p>';
+                
+                const response = await fetch('/auth/login', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    },
+                    body: JSON.stringify({
+                        username: username,
+                        password: password
+                    })
+                });
+
+                if (response.ok) {
+                    const data = await response.json();
+                    currentToken = data.accessToken;
+                    
+                    document.getElementById('tokenDisplay').textContent = currentToken;
+                    document.getElementById('copyButton').style.display = 'block';
+                    
+                    resultDiv.innerHTML = `
+                        <p class="success">✅ Login successful!</p>
+                        <p><strong>User:</strong> ${data.user.username}</p>
+                        <p><strong>Role:</strong> ${data.user.role}</p>
+                        <p><strong>Token expires:</strong> ${new Date(data.expiresAt).toLocaleString()}</p>
+                    `;
+                } else {
+                    const error = await response.json();
+                    resultDiv.innerHTML = `<p class="error">❌ Login failed: ${error.message}</p>`;
+                }
+            } catch (error) {
+                resultDiv.innerHTML = `<p class="error">❌ Error: ${error.message}</p>`;
+            }
+        }
+
+        function copyToken() {
+            if (currentToken) {
+                navigator.clipboard.writeText(currentToken).then(() => {
+                    alert('✅ Token copied to clipboard!');
+                }).catch(() => {
+                    // Fallback for older browsers
+                    const textArea = document.createElement('textarea');
+                    textArea.value = currentToken;
+                    document.body.appendChild(textArea);
+                    textArea.select();
+                    document.execCommand('copy');
+                    document.body.removeChild(textArea);
+                    alert('✅ Token copied to clipboard!');
+                });
+            }
+        }
+
+        // Auto-fill with test credentials
+        window.onload = function() {
+            // You can change these default values
+            document.getElementById('username').value = 'admin2';
+            document.getElementById('password').value = 'password123';
+        };
+    </script>
+</body>
+</html>

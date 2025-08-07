@@ -1,0 +1,69 @@
+# Dockerfile ignore patterns for Spring Boot Ticketing System
+
+# Build artifacts
+build/
+target/
+*.jar
+*.war
+*.ear
+
+# IDE files
+.idea/
+.vscode/
+*.iml
+*.ipr
+*.iws
+.project
+.classpath
+.settings/
+
+# OS files
+.DS_Store
+Thumbs.db
+*.tmp
+*.temp
+
+# Version control
+.git/
+.gitignore
+.gitattributes
+
+# Documentation
+README.md
+HELP.md
+*.md
+
+# Test files
+src/test/
+**/test/
+
+# Logs
+logs/
+*.log
+
+# Environment files
+.env
+.env.local
+.env.production
+
+# Docker files (don't copy into container)
+Dockerfile*
+docker-compose*.yml
+.dockerignore
+
+# Gradle wrapper (copied separately for caching)
+# gradle/
+# gradlew
+# gradlew.bat
+
+# Node modules (if any)
+node_modules/
+
+# Temporary files
+*.swp
+*.swo
+*~
+
+# Application specific
+application-local.properties
+application-dev.properties
